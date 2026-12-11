@@ -17,15 +17,6 @@ const HANDLES: Handle[] = [
 
 const HANDLE_SIZE = 10
 
-type Gesture = {
-  startX: number
-  startY: number
-  origin: ElementTransform
-  handle: Handle | null
-  guides: Guides
-  end: () => void
-}
-
 type Props = {
   transform: ElementTransform
   scale: number
@@ -42,51 +33,58 @@ type Props = {
 
 export function ElementFrame(props: Props) {
   const { transform, scale, selected, flagged, editable, onSelect } = props
-  const gesture = useRef<Gesture | null>(null)
-  const latest = useRef(transform)
-  const frame = useRef(0)
+  const live = useRef(props)
+  live.current = props
+  const release = useRef<(() => void) | null>(null)
 
-  useEffect(() => () => cancelAnimationFrame(frame.current), [])
+  useEffect(() => () => release.current?.(), [])
 
   const start = (event: PointerEvent<HTMLElement>, handle: Handle | null) => {
     if (!editable || event.button !== 0) return
     event.stopPropagation()
     event.preventDefault()
     onSelect()
-    event.currentTarget.setPointerCapture(event.pointerId)
-    latest.current = transform
-    gesture.current = {
-      startX: event.clientX,
-      startY: event.clientY,
-      origin: transform,
-      handle,
-      guides: props.guides(),
-      end: props.beginInteraction(),
+    release.current?.()
+    const { pointerId, clientX: startX, clientY: startY } = event
+    const origin = transform
+    const guides = props.guides()
+    const end = props.beginInteraction()
+    let latest = origin
+    let frame = 0
+
+    const track = (move: globalThis.PointerEvent) => {
+      if (move.pointerId !== pointerId) return
+      const { scale: currentScale, referenceWidth, onPreview } = live.current
+      const dx = Math.round((move.clientX - startX) / currentScale)
+      const dy = Math.round((move.clientY - startY) / currentScale)
+      const snapping = move.altKey ? null : guides
+      const next = handle
+        ? resize(origin, handle, dx, dy, referenceWidth, snapping)
+        : drag(origin, dx, dy, referenceWidth, snapping)
+      latest = next.transform
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => onPreview(next))
     }
-  }
 
-  const track = (event: PointerEvent<HTMLElement>) => {
-    const current = gesture.current
-    if (!current) return
-    const dx = Math.round((event.clientX - current.startX) / scale)
-    const dy = Math.round((event.clientY - current.startY) / scale)
-    const guides = event.altKey ? null : current.guides
-    const next = current.handle
-      ? resize(current.origin, current.handle, dx, dy, props.referenceWidth, guides)
-      : drag(current.origin, dx, dy, props.referenceWidth, guides)
-    latest.current = next.transform
-    const onPreview = props.onPreview
-    cancelAnimationFrame(frame.current)
-    frame.current = requestAnimationFrame(() => onPreview(next))
-  }
+    const stop = () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('pointermove', track)
+      window.removeEventListener('pointerup', finish)
+      window.removeEventListener('pointercancel', finish)
+      release.current = null
+      end()
+    }
 
-  const finish = () => {
-    const current = gesture.current
-    if (!current) return
-    cancelAnimationFrame(frame.current)
-    gesture.current = null
-    current.end()
-    if (!sameTransform(current.origin, latest.current)) props.onCommit(latest.current)
+    const finish = (up: globalThis.PointerEvent) => {
+      if (up.pointerId !== pointerId) return
+      stop()
+      if (!sameTransform(origin, latest)) live.current.onCommit(latest)
+    }
+
+    window.addEventListener('pointermove', track)
+    window.addEventListener('pointerup', finish)
+    window.addEventListener('pointercancel', finish)
+    release.current = stop
   }
 
   const handleSize = HANDLE_SIZE / scale
@@ -99,9 +97,6 @@ export function ElementFrame(props: Props) {
         cursor: editable ? 'move' : 'default',
       }}
       onPointerDown={event => start(event, null)}
-      onPointerMove={track}
-      onPointerUp={finish}
-      onPointerCancel={finish}
     >
       {flagged && (
         <span style={badgeStyle(scale)} title="This element needs attention">
@@ -115,9 +110,6 @@ export function ElementFrame(props: Props) {
             key={`${handle.dx}${handle.dy}`}
             style={handleStyle(handle, handleSize)}
             onPointerDown={event => start(event, handle)}
-            onPointerMove={track}
-            onPointerUp={finish}
-            onPointerCancel={finish}
           />
         ))}
     </div>
