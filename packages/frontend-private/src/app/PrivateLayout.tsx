@@ -70,7 +70,7 @@ const logoutStyle: CSSProperties = {
 }
 
 const layoutStyle: CSSProperties = {
-  minHeight: '100vh',
+  height: '100dvh',
   display: 'flex',
   flexDirection: 'column',
   backgroundColor: 'var(--color-bg)',
@@ -79,6 +79,7 @@ const layoutStyle: CSSProperties = {
 const mainStyle: CSSProperties = {
   flex: 1,
   minHeight: 0,
+  overflowY: 'auto',
   display: 'flex',
   flexDirection: 'column',
   backgroundColor: 'var(--color-bg)',
