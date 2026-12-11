@@ -1,11 +1,11 @@
-import { useEffect, useRef, type CSSProperties } from 'react'
+import { memo, useEffect, useRef, type CSSProperties } from 'react'
 import { PageRenderer, type PageDto, type ScreenSize } from '@content'
 import { useClippedElements } from './useClippedElements'
 import { EDITED_SCREENS } from './screenWarnings'
 
 type Props = { page: PageDto; onMeasure: (screen: ScreenSize, clipped: ReadonlySet<string>) => void }
 
-export function ClipProbes({ page, onMeasure }: Props) {
+export const ClipProbes = memo(function ClipProbes({ page, onMeasure }: Props) {
   return (
     <div aria-hidden style={probesStyle}>
       {EDITED_SCREENS.map(screen => (
@@ -13,7 +13,7 @@ export function ClipProbes({ page, onMeasure }: Props) {
       ))}
     </div>
   )
-}
+})
 
 function ClipProbe({ page, screen, onMeasure }: Props & { screen: ScreenSize }) {
   const root = useRef<HTMLDivElement>(null)

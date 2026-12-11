@@ -33,11 +33,15 @@ export function usePage(pageType: PageType, pageRef: string) {
   const [status, setStatus] = useState<Status>('loading')
   const [revision, setRevision] = useState(0)
   const interactions = useRef(0)
+  const generation = useRef(0)
+  const pendingWrites = useRef(0)
 
   const load = useCallback(
     async (refresh = false) => {
+      const issued = ++generation.current
       try {
         const next = canEdit ? await ensurePage(pageType, pageRef) : await readPage(pageType, pageRef)
+        if (issued !== generation.current || pendingWrites.current > 0) return
         if (refresh) {
           clearBindingCache()
           setRevision(r => r + 1)
@@ -75,8 +79,10 @@ export function usePage(pageType: PageType, pageRef: string) {
     }
   }, [])
 
-  const patchElement = (elementId: string, patch: (element: PageElementDto) => PageElementDto) =>
+  const patchElement = (elementId: string, patch: (element: PageElementDto) => PageElementDto) => {
+    generation.current += 1
     setPage(prev => (prev ? { ...prev, elements: prev.elements.map(e => (e.id === elementId ? patch(e) : e)) } : prev))
+  }
 
   const run = async (operation: () => Promise<unknown>, failure: string) => {
     try {
@@ -85,6 +91,18 @@ export function usePage(pageType: PageType, pageRef: string) {
       showPopup(errorDetailOr(error, failure))
     }
     await load()
+  }
+
+  const persist = async (operation: () => Promise<unknown>, failure: string) => {
+    pendingWrites.current += 1
+    try {
+      await operation()
+    } catch (error) {
+      showPopup(errorDetailOr(error, failure))
+    } finally {
+      pendingWrites.current -= 1
+    }
+    if (pendingWrites.current === 0) await load()
   }
 
   const pageId = page?.id ?? ''
@@ -97,7 +115,7 @@ export function usePage(pageType: PageType, pageRef: string) {
       ...element,
       layout: { ...element.layout, [screen]: { ...element.layout[screen], hidden } },
     }))
-    return run(() => hideElement(pageId, elementId, screen, hidden), 'Could not hide the element.')
+    return persist(() => hideElement(pageId, elementId, screen, hidden), 'Could not hide the element.')
   }
 
   const regenerate = (screen: ScreenSize) =>
@@ -108,7 +126,7 @@ export function usePage(pageType: PageType, pageRef: string) {
       ...element,
       layout: { ...element.layout, [screen]: { ...element.layout[screen], transform } },
     }))
-    return run(() => moveElement(pageId, elementId, screen, transform), 'Could not move the element.')
+    return persist(() => moveElement(pageId, elementId, screen, transform), 'Could not move the element.')
   }
 
   const reorder = (elementId: string, direction: ReorderDirection) =>
