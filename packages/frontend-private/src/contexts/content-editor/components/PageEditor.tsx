@@ -96,7 +96,10 @@ export function PageEditor({ pageType, pageRef }: Props) {
         )
       }
       onPreview={({ transform, lines }) => setPreview({ id: element.id, transform, lines })}
-      onCommit={transform => void move(element.id, screen, transform).finally(() => setPreview(null))}
+      onCommit={transform => {
+        setPreview(current => (current?.id === element.id ? null : current))
+        void move(element.id, screen, transform)
+      }}
       beginInteraction={beginInteraction}
     />
   )
