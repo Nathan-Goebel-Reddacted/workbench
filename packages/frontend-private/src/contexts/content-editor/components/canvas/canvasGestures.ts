@@ -2,6 +2,7 @@ import type { ElementTransform } from '@content'
 
 export const SNAP_DISTANCE = 6
 export const STEP = 8
+export const NEAR = 240
 
 export type Handle = { dx: -1 | 0 | 1; dy: -1 | 0 | 1 }
 export type Guides = { x: number[]; y: number[] }
@@ -15,6 +16,23 @@ export function collectGuides(others: readonly ElementTransform[], referenceWidt
     x: [referenceWidth / 2, ...others.flatMap(({ x, w }) => [x, x + w / 2, x + w])],
     y: others.flatMap(({ y, h }) => [y, y + h / 2, y + h]),
   }
+}
+
+export function nearbyGuides(
+  others: readonly ElementTransform[],
+  box: ElementTransform,
+  referenceWidth: number,
+): Guides {
+  return collectGuides(
+    others.filter(other => gap(other, box) <= NEAR),
+    referenceWidth,
+  )
+}
+
+function gap(a: ElementTransform, b: ElementTransform): number {
+  const horizontal = Math.max(0, a.x - (b.x + b.w), b.x - (a.x + a.w))
+  const vertical = Math.max(0, a.y - (b.y + b.h), b.y - (a.y + a.h))
+  return Math.max(horizontal, vertical)
 }
 
 export function drag(
