@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useRef, type CSSProperties, type PointerEvent } from 'react'
 import type { ElementTransform } from '@content'
 import { drag, resize, type GestureResult, type Guides, type Handle as GestureHandle } from './canvasGestures'
 
@@ -44,6 +44,9 @@ export function ElementFrame(props: Props) {
   const { transform, scale, selected, flagged, editable, onSelect } = props
   const gesture = useRef<Gesture | null>(null)
   const latest = useRef(transform)
+  const frame = useRef(0)
+
+  useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
   const start = (event: PointerEvent<HTMLElement>, handle: Handle | null) => {
     if (!editable || event.button !== 0) return
@@ -72,12 +75,15 @@ export function ElementFrame(props: Props) {
       ? resize(current.origin, current.handle, dx, dy, props.referenceWidth, guides)
       : drag(current.origin, dx, dy, props.referenceWidth, guides)
     latest.current = next.transform
-    props.onPreview(next)
+    const onPreview = props.onPreview
+    cancelAnimationFrame(frame.current)
+    frame.current = requestAnimationFrame(() => onPreview(next))
   }
 
   const finish = () => {
     const current = gesture.current
     if (!current) return
+    cancelAnimationFrame(frame.current)
     gesture.current = null
     current.end()
     if (!sameTransform(current.origin, latest.current)) props.onCommit(latest.current)
