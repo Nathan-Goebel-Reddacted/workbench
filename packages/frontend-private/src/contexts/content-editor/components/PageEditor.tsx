@@ -12,7 +12,7 @@ import {
 import { usePage } from '../hooks/usePage'
 import type { PageType } from '../types'
 import { ElementFrame } from './canvas/ElementFrame'
-import { collectGuides, type GuideLines } from './canvas/canvasGestures'
+import type { GuideLines } from './canvas/canvasGestures'
 import { ElementInspector } from './inspector/ElementInspector'
 import { ClipProbes } from './canvas/ClipProbes'
 import { EDITED_SCREENS, SCREEN_LABELS, layoutWarnings, type ClippedByScreen } from './canvas/screenWarnings'
@@ -89,11 +89,8 @@ export function PageEditor({ pageType, pageRef }: Props) {
       flagged={flagged.has(element.id)}
       editable={canEdit}
       onSelect={() => setSelectedId(element.id)}
-      guides={() =>
-        collectGuides(
-          placed.elements.filter(other => other.id !== element.id && !other.hidden).map(other => other.transform),
-          placed.referenceWidth,
-        )
+      others={() =>
+        placed.elements.filter(other => other.id !== element.id && !other.hidden).map(other => other.transform)
       }
       onPreview={({ transform, lines }) => setPreview({ id: element.id, transform, lines })}
       onCommit={transform => {

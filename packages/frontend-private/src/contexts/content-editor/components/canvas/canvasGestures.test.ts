@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { collectGuides, drag, resize } from './canvasGestures'
+import { NEAR, collectGuides, drag, nearbyGuides, resize } from './canvasGestures'
 
 const WIDTH = 1440
 const other = { x: 200, y: 400, w: 300, h: 100 }
@@ -8,6 +8,25 @@ const guides = collectGuides([other], WIDTH)
 describe('collectGuides', () => {
   it('prend les bords et centres des autres Elements et le centre de la Page', () => {
     expect(guides).toEqual({ x: [720, 200, 350, 500], y: [400, 450, 500] })
+  })
+})
+
+describe('nearbyGuides', () => {
+  const box = { x: 600, y: 400, w: 100, h: 100 }
+
+  it('garde les Elements à moins de NEAR de la boîte déplacée', () => {
+    const neighbour = { x: 700 + NEAR, y: 400, w: 50, h: 50 }
+    expect(nearbyGuides([neighbour], box, WIDTH).y).toEqual([400, 425, 450])
+  })
+
+  it('ignore les Elements plus loin que NEAR, sur un axe comme sur l’autre', () => {
+    const farRight = { x: 701 + NEAR, y: 400, w: 50, h: 50 }
+    const farBelow = { x: 600, y: 501 + NEAR, w: 50, h: 50 }
+    expect(nearbyGuides([farRight, farBelow], box, WIDTH)).toEqual({ x: [720], y: [] })
+  })
+
+  it('garde toujours le centre de la Page', () => {
+    expect(nearbyGuides([], box, WIDTH).x).toEqual([720])
   })
 })
 

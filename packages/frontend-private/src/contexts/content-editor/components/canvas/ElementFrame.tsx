@@ -1,6 +1,13 @@
 import { useEffect, useRef, type CSSProperties, type PointerEvent } from 'react'
 import type { ElementTransform } from '@content'
-import { drag, resize, type GestureResult, type Guides, type Handle as GestureHandle } from './canvasGestures'
+import {
+  drag,
+  nearbyGuides,
+  resize,
+  type GestureResult,
+  type Guides,
+  type Handle as GestureHandle,
+} from './canvasGestures'
 
 type Handle = GestureHandle & { cursor: string }
 
@@ -25,7 +32,7 @@ type Props = {
   flagged: boolean
   editable: boolean
   onSelect: () => void
-  guides: () => Guides
+  others: () => readonly ElementTransform[]
   onPreview: (result: GestureResult) => void
   onCommit: (transform: ElementTransform) => void
   beginInteraction: () => () => void
@@ -47,7 +54,7 @@ export function ElementFrame(props: Props) {
     release.current?.()
     const { pointerId, clientX: startX, clientY: startY } = event
     const origin = transform
-    const guides = props.guides()
+    const others = props.others()
     const end = props.beginInteraction()
     let latest = origin
     let frame = 0
@@ -57,10 +64,10 @@ export function ElementFrame(props: Props) {
       const { scale: currentScale, referenceWidth, onPreview } = live.current
       const dx = Math.round((move.clientX - startX) / currentScale)
       const dy = Math.round((move.clientY - startY) / currentScale)
-      const snapping = move.altKey ? null : guides
-      const next = handle
-        ? resize(origin, handle, dx, dy, referenceWidth, snapping)
-        : drag(origin, dx, dy, referenceWidth, snapping)
+      const gesture = (guides: Guides | null) =>
+        handle ? resize(origin, handle, dx, dy, referenceWidth, guides) : drag(origin, dx, dy, referenceWidth, guides)
+      const free = gesture(null)
+      const next = move.altKey ? free : gesture(nearbyGuides(others, free.transform, referenceWidth))
       latest = next.transform
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => onPreview(next))
